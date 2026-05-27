@@ -1,0 +1,50 @@
+{
+    "name": "phpnomad/carbon-integration",
+    "description": "Carbon-backed implementation of the phpnomad/chrono catalog. One concrete class fulfilling every non-model chrono interface against nesbot/carbon.",
+    "type": "library",
+    "homepage": "https://github.com/phpnomad/carbon-integration",
+    "readme": "README.md",
+    "license": "MIT",
+    "keywords": [
+        "phpnomad",
+        "carbon",
+        "time",
+        "clock",
+        "chrono",
+        "integration"
+    ],
+    "scripts": {
+        "php-cs-fixer": "php-cs-fixer fix",
+        "test": "phpunit"
+    },
+    "autoload": {
+        "psr-4": {
+            "PHPNomad\\Carbon\\Integration\\": "lib/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "PHPNomad\\Carbon\\Integration\\Tests\\": "tests/"
+        }
+    },
+    "authors": [
+        {
+            "name": "Alex Standiford",
+            "email": "alex@standiford.us"
+        }
+    ],
+    "require": {
+        "php": ">=8.2",
+        "phpnomad/chrono": "^1.0",
+        "phpnomad/loader": "^1.0 || ^2.0",
+        "nesbot/carbon": "^2.72 || ^3.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.0"
+    },
+    "config": {
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        }
+    }
+}
