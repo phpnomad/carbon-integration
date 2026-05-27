@@ -1,6 +1,6 @@
 # PHPNomad Carbon Integration
 
-Carbon-backed implementation of the [`phpnomad/chrono`](https://github.com/phpnomad/chrono) catalog. Ships one concrete class, `CarbonChronoStrategy`, that fulfills every non-model chrono interface against [`nesbot/carbon`](https://github.com/briannesbitt/Carbon).
+Carbon-backed implementation of the [`phpnomad/chrono`](https://github.com/phpnomad/chrono) catalog. Ships one concrete class, `CarbonChronoStrategy`, that fulfills every chrono interface Carbon can natively cover.
 
 ## Requirements
 
@@ -12,13 +12,13 @@ PHP 8.2 or newer, `phpnomad/chrono ^1.0`, `nesbot/carbon ^2.72 || ^3.0`.
 composer require phpnomad/carbon-integration
 ```
 
-The package's `Initializer` registers `CarbonChronoStrategy` against the full chrono catalog. Apps using PHPNomad's loader pick this up automatically.
+The package's `Initializer` registers `CarbonChronoStrategy` against the chrono catalog. Apps using PHPNomad's loader pick this up automatically.
 
 ## What gets bound
 
-A single `CarbonChronoStrategy` instance fulfills all 28 non-model chrono interfaces:
+A single `CarbonChronoStrategy` instance fulfills these 28 chrono interfaces:
 
-- `ClockStrategy`, `HasTimezone`
+- `ClockStrategy`
 - `CanCheckIfPast`, `CanCheckIfFuture`, `CanCheckIfWeekend`, `CanCheckIfWeekday`
 - `CanCheckSameDay`, `CanCheckSameMonth`, `CanCheckSameYear`, `CanCheckBetween`
 - `CanApplyModifier`, `CanAddInterval`, `CanSubtractInterval`
@@ -27,24 +27,22 @@ A single `CarbonChronoStrategy` instance fulfills all 28 non-model chrono interf
 - `CanParseDate`, `CanParseDateWithFormat`
 - `CanFormatDate`, `CanFormatLocalizedDate`, `CanFormatRelativeTime`
 
-The model-side interfaces (`HasCreatedDate`, `HasModifiedDate`) are not implemented here — they are contracts for domain models, not platform capabilities.
+## What does NOT get bound here
 
-## Configuration
+`HasTimezone` and `HasLocale` are intentionally not implemented by this integration. Carbon does not own the platform's timezone or locale; those come from the host environment.
 
-`CarbonChronoStrategy` accepts an optional timezone and locale via its constructor:
+The `CarbonChronoStrategy` constructor declares both as dependencies:
 
 ```php
-use DateTimeZone;
-use PHPNomad\Carbon\Integration\Strategies\CarbonChronoStrategy;
-
-$strategy = new CarbonChronoStrategy(
-    timezone: new DateTimeZone('America/Chicago'),
-    locale: 'en'
-);
+public function __construct(
+    HasTimezone $timezone,
+    HasLocale   $locale,
+)
 ```
 
-- **Timezone** controls what `now()` returns and what `getTimezone()` reports. If omitted, `now()` uses PHP's default and `getTimezone()` returns `date_default_timezone_get()`.
-- **Locale** controls `formatLocalized()` and `relative()`. If omitted, English is used. Carbon supports 281 locales.
+Pair this integration with one that provides those interfaces — for example [`phpnomad/wordpress-integration`](https://github.com/phpnomad/wordpress-integration), which resolves them from WordPress site settings. Without a `HasTimezone` and `HasLocale` binding in the container, the strategy cannot be instantiated.
+
+Model-side chrono interfaces (`HasCreatedDate`, `HasModifiedDate`) are likewise not implemented here — they are contracts for domain models, not platform capabilities.
 
 ## Behavior notes
 

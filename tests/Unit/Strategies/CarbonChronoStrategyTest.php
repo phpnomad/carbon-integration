@@ -36,24 +36,51 @@ use PHPNomad\Chrono\Interfaces\CanParseDate;
 use PHPNomad\Chrono\Interfaces\CanParseDateWithFormat;
 use PHPNomad\Chrono\Interfaces\CanSubtractInterval;
 use PHPNomad\Chrono\Interfaces\ClockStrategy;
+use PHPNomad\Chrono\Interfaces\HasLocale;
 use PHPNomad\Chrono\Interfaces\HasTimezone;
 use PHPUnit\Framework\TestCase;
 
 final class CarbonChronoStrategyTest extends TestCase
 {
+    private function makeStrategy(
+        string $timezone = 'UTC',
+        string $locale = 'en'
+    ): CarbonChronoStrategy {
+        $tz = new class ($timezone) implements HasTimezone {
+            public function __construct(private string $name)
+            {
+            }
+            public function getTimezone(): DateTimeZone
+            {
+                return new DateTimeZone($this->name);
+            }
+        };
+
+        $loc = new class ($locale) implements HasLocale {
+            public function __construct(private string $value)
+            {
+            }
+            public function getLocale(): string
+            {
+                return $this->value;
+            }
+        };
+
+        return new CarbonChronoStrategy($tz, $loc);
+    }
+
     protected function tearDown(): void
     {
         CarbonImmutable::setTestNow();
         parent::tearDown();
     }
 
-    public function testImplementsEveryChronoInterfaceInTheCatalog(): void
+    public function testImplementsEveryChronoInterfaceTheStrategyClaims(): void
     {
-        $strategy = new CarbonChronoStrategy();
+        $strategy = $this->makeStrategy();
 
         $contracts = [
             ClockStrategy::class,
-            HasTimezone::class,
             CanCheckIfPast::class,
             CanCheckIfFuture::class,
             CanCheckIfWeekend::class,
@@ -88,90 +115,81 @@ final class CarbonChronoStrategyTest extends TestCase
         }
     }
 
+    public function testDoesNotImplementHasTimezoneOrHasLocale(): void
+    {
+        $strategy = $this->makeStrategy();
+
+        $this->assertNotInstanceOf(HasTimezone::class, $strategy);
+        $this->assertNotInstanceOf(HasLocale::class, $strategy);
+    }
+
     public function testNowReturnsDateTimeImmutable(): void
     {
-        $this->assertInstanceOf(DateTimeImmutable::class, (new CarbonChronoStrategy())->now());
+        $this->assertInstanceOf(DateTimeImmutable::class, $this->makeStrategy()->now());
     }
 
     public function testNowHonorsCarbonTestNow(): void
     {
         CarbonImmutable::setTestNow('2026-05-27 12:00:00');
 
-        $now = (new CarbonChronoStrategy())->now();
+        $now = $this->makeStrategy()->now();
 
         $this->assertSame('2026-05-27 12:00:00', $now->format('Y-m-d H:i:s'));
     }
 
-    public function testNowUsesInjectedTimezone(): void
+    public function testNowUsesInjectedTimezoneFromHasTimezone(): void
     {
-        $strategy = new CarbonChronoStrategy(new DateTimeZone('America/Chicago'));
+        $strategy = $this->makeStrategy('America/Chicago');
 
         $this->assertSame('America/Chicago', $strategy->now()->getTimezone()->getName());
-    }
-
-    public function testGetTimezoneReturnsInjectedTimezone(): void
-    {
-        $strategy = new CarbonChronoStrategy(new DateTimeZone('Europe/Berlin'));
-
-        $this->assertSame('Europe/Berlin', $strategy->getTimezone()->getName());
-    }
-
-    public function testGetTimezoneFallsBackToSystemDefault(): void
-    {
-        $strategy = new CarbonChronoStrategy();
-
-        $this->assertSame(date_default_timezone_get(), $strategy->getTimezone()->getName());
     }
 
     public function testIsPastReturnsTrueForPastInstant(): void
     {
         CarbonImmutable::setTestNow('2026-05-27 12:00:00');
 
-        $this->assertTrue((new CarbonChronoStrategy())->isPast(new DateTimeImmutable('2026-05-27 11:00:00')));
+        $this->assertTrue($this->makeStrategy()->isPast(new DateTimeImmutable('2026-05-27 11:00:00')));
     }
 
     public function testIsPastReturnsFalseForFutureInstant(): void
     {
         CarbonImmutable::setTestNow('2026-05-27 12:00:00');
 
-        $this->assertFalse((new CarbonChronoStrategy())->isPast(new DateTimeImmutable('2026-05-27 13:00:00')));
+        $this->assertFalse($this->makeStrategy()->isPast(new DateTimeImmutable('2026-05-27 13:00:00')));
     }
 
     public function testIsFutureReturnsTrueForFutureInstant(): void
     {
         CarbonImmutable::setTestNow('2026-05-27 12:00:00');
 
-        $this->assertTrue((new CarbonChronoStrategy())->isFuture(new DateTimeImmutable('2026-05-27 13:00:00')));
+        $this->assertTrue($this->makeStrategy()->isFuture(new DateTimeImmutable('2026-05-27 13:00:00')));
     }
 
     public function testIsFutureReturnsFalseForPastInstant(): void
     {
         CarbonImmutable::setTestNow('2026-05-27 12:00:00');
 
-        $this->assertFalse((new CarbonChronoStrategy())->isFuture(new DateTimeImmutable('2026-05-27 11:00:00')));
+        $this->assertFalse($this->makeStrategy()->isFuture(new DateTimeImmutable('2026-05-27 11:00:00')));
     }
 
     public function testIsWeekendIdentifiesSaturday(): void
     {
-        // 2026-05-30 is a Saturday.
-        $this->assertTrue((new CarbonChronoStrategy())->isWeekend(new DateTimeImmutable('2026-05-30')));
+        $this->assertTrue($this->makeStrategy()->isWeekend(new DateTimeImmutable('2026-05-30')));
     }
 
     public function testIsWeekendRejectsTuesday(): void
     {
-        // 2026-05-26 is a Tuesday.
-        $this->assertFalse((new CarbonChronoStrategy())->isWeekend(new DateTimeImmutable('2026-05-26')));
+        $this->assertFalse($this->makeStrategy()->isWeekend(new DateTimeImmutable('2026-05-26')));
     }
 
     public function testIsWeekdayIdentifiesTuesday(): void
     {
-        $this->assertTrue((new CarbonChronoStrategy())->isWeekday(new DateTimeImmutable('2026-05-26')));
+        $this->assertTrue($this->makeStrategy()->isWeekday(new DateTimeImmutable('2026-05-26')));
     }
 
     public function testIsWeekdayRejectsSunday(): void
     {
-        // 2026-05-31 is a Sunday.
-        $this->assertFalse((new CarbonChronoStrategy())->isWeekday(new DateTimeImmutable('2026-05-31')));
+        $this->assertFalse($this->makeStrategy()->isWeekday(new DateTimeImmutable('2026-05-31')));
     }
 
     public function testIsSameDayDetectsMatch(): void
@@ -179,7 +197,7 @@ final class CarbonChronoStrategyTest extends TestCase
         $a = new DateTimeImmutable('2026-05-27 08:00:00');
         $b = new DateTimeImmutable('2026-05-27 22:30:00');
 
-        $this->assertTrue((new CarbonChronoStrategy())->isSameDay($a, $b));
+        $this->assertTrue($this->makeStrategy()->isSameDay($a, $b));
     }
 
     public function testIsSameDayDetectsMismatch(): void
@@ -187,12 +205,12 @@ final class CarbonChronoStrategyTest extends TestCase
         $a = new DateTimeImmutable('2026-05-27 23:59:00');
         $b = new DateTimeImmutable('2026-05-28 00:01:00');
 
-        $this->assertFalse((new CarbonChronoStrategy())->isSameDay($a, $b));
+        $this->assertFalse($this->makeStrategy()->isSameDay($a, $b));
     }
 
     public function testIsSameMonth(): void
     {
-        $strategy = new CarbonChronoStrategy();
+        $strategy = $this->makeStrategy();
 
         $this->assertTrue($strategy->isSameMonth(new DateTimeImmutable('2026-05-01'), new DateTimeImmutable('2026-05-31')));
         $this->assertFalse($strategy->isSameMonth(new DateTimeImmutable('2026-05-31'), new DateTimeImmutable('2026-06-01')));
@@ -200,7 +218,7 @@ final class CarbonChronoStrategyTest extends TestCase
 
     public function testIsSameYear(): void
     {
-        $strategy = new CarbonChronoStrategy();
+        $strategy = $this->makeStrategy();
 
         $this->assertTrue($strategy->isSameYear(new DateTimeImmutable('2026-01-01'), new DateTimeImmutable('2026-12-31')));
         $this->assertFalse($strategy->isSameYear(new DateTimeImmutable('2026-12-31'), new DateTimeImmutable('2027-01-01')));
@@ -208,7 +226,7 @@ final class CarbonChronoStrategyTest extends TestCase
 
     public function testIsBetweenIsInclusive(): void
     {
-        $strategy = new CarbonChronoStrategy();
+        $strategy = $this->makeStrategy();
         $start = new DateTimeImmutable('2026-05-01');
         $end = new DateTimeImmutable('2026-05-31');
 
@@ -220,7 +238,7 @@ final class CarbonChronoStrategyTest extends TestCase
 
     public function testApplyModifier(): void
     {
-        $strategy = new CarbonChronoStrategy();
+        $strategy = $this->makeStrategy();
         $start = new DateTimeImmutable('2026-05-27 12:00:00');
 
         $this->assertSame('2026-05-28 12:00:00', $strategy->apply($start, '+1 day')->format('Y-m-d H:i:s'));
@@ -229,7 +247,7 @@ final class CarbonChronoStrategyTest extends TestCase
 
     public function testAddInterval(): void
     {
-        $strategy = new CarbonChronoStrategy();
+        $strategy = $this->makeStrategy();
         $start = new DateTimeImmutable('2026-05-27 12:00:00');
 
         $result = $strategy->add($start, new DateInterval('P7D'));
@@ -239,7 +257,7 @@ final class CarbonChronoStrategyTest extends TestCase
 
     public function testSubtractInterval(): void
     {
-        $strategy = new CarbonChronoStrategy();
+        $strategy = $this->makeStrategy();
         $start = new DateTimeImmutable('2026-05-27 12:00:00');
 
         $result = $strategy->subtract($start, new DateInterval('P7D'));
@@ -249,7 +267,7 @@ final class CarbonChronoStrategyTest extends TestCase
 
     public function testStartOfDayAndEndOfDay(): void
     {
-        $strategy = new CarbonChronoStrategy();
+        $strategy = $this->makeStrategy();
         $instant = new DateTimeImmutable('2026-05-27 12:34:56');
 
         $this->assertSame('2026-05-27 00:00:00', $strategy->startOfDay($instant)->format('Y-m-d H:i:s'));
@@ -258,7 +276,7 @@ final class CarbonChronoStrategyTest extends TestCase
 
     public function testStartOfMonthAndEndOfMonth(): void
     {
-        $strategy = new CarbonChronoStrategy();
+        $strategy = $this->makeStrategy();
         $instant = new DateTimeImmutable('2026-02-15 12:34:56');
 
         $this->assertSame('2026-02-01 00:00:00', $strategy->startOfMonth($instant)->format('Y-m-d H:i:s'));
@@ -267,7 +285,7 @@ final class CarbonChronoStrategyTest extends TestCase
 
     public function testStartOfYearAndEndOfYear(): void
     {
-        $strategy = new CarbonChronoStrategy();
+        $strategy = $this->makeStrategy();
         $instant = new DateTimeImmutable('2026-05-27 12:34:56');
 
         $this->assertSame('2026-01-01 00:00:00', $strategy->startOfYear($instant)->format('Y-m-d H:i:s'));
@@ -276,7 +294,7 @@ final class CarbonChronoStrategyTest extends TestCase
 
     public function testDiffReturnsDateInterval(): void
     {
-        $strategy = new CarbonChronoStrategy();
+        $strategy = $this->makeStrategy();
         $a = new DateTimeImmutable('2026-05-01');
         $b = new DateTimeImmutable('2026-05-08');
 
@@ -288,7 +306,7 @@ final class CarbonChronoStrategyTest extends TestCase
 
     public function testDiffInDaysIsSigned(): void
     {
-        $strategy = new CarbonChronoStrategy();
+        $strategy = $this->makeStrategy();
         $a = new DateTimeImmutable('2026-05-01');
         $b = new DateTimeImmutable('2026-05-08');
 
@@ -298,7 +316,7 @@ final class CarbonChronoStrategyTest extends TestCase
 
     public function testDiffInHours(): void
     {
-        $strategy = new CarbonChronoStrategy();
+        $strategy = $this->makeStrategy();
         $a = new DateTimeImmutable('2026-05-27 08:00:00');
         $b = new DateTimeImmutable('2026-05-27 14:00:00');
 
@@ -307,7 +325,7 @@ final class CarbonChronoStrategyTest extends TestCase
 
     public function testDiffInMinutes(): void
     {
-        $strategy = new CarbonChronoStrategy();
+        $strategy = $this->makeStrategy();
         $a = new DateTimeImmutable('2026-05-27 12:00:00');
         $b = new DateTimeImmutable('2026-05-27 12:30:00');
 
@@ -316,7 +334,7 @@ final class CarbonChronoStrategyTest extends TestCase
 
     public function testDiffInSeconds(): void
     {
-        $strategy = new CarbonChronoStrategy();
+        $strategy = $this->makeStrategy();
         $a = new DateTimeImmutable('2026-05-27 12:00:00');
         $b = new DateTimeImmutable('2026-05-27 12:00:45');
 
@@ -325,7 +343,7 @@ final class CarbonChronoStrategyTest extends TestCase
 
     public function testParseFlexibleString(): void
     {
-        $result = (new CarbonChronoStrategy())->parse('2026-05-27 12:00:00');
+        $result = $this->makeStrategy()->parse('2026-05-27 12:00:00');
 
         $this->assertSame('2026-05-27 12:00:00', $result->format('Y-m-d H:i:s'));
     }
@@ -334,15 +352,14 @@ final class CarbonChronoStrategyTest extends TestCase
     {
         CarbonImmutable::setTestNow('2026-05-27 12:00:00');
 
-        $result = (new CarbonChronoStrategy())->parse('next monday');
+        $result = $this->makeStrategy()->parse('next monday');
 
-        // 2026-06-01 is the Monday after 2026-05-27 (a Wednesday).
         $this->assertSame('2026-06-01', $result->format('Y-m-d'));
     }
 
     public function testParseFormatStrict(): void
     {
-        $result = (new CarbonChronoStrategy())->parseFormat('27/05/2026', 'd/m/Y');
+        $result = $this->makeStrategy()->parseFormat('27/05/2026', 'd/m/Y');
 
         $this->assertSame('2026-05-27', $result->format('Y-m-d'));
     }
@@ -351,33 +368,29 @@ final class CarbonChronoStrategyTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new CarbonChronoStrategy())->parseFormat('nonsense', 'd/m/Y');
+        $this->makeStrategy()->parseFormat('nonsense', 'd/m/Y');
     }
 
     public function testFormatDelegatesToNative(): void
     {
         $instant = new DateTimeImmutable('2026-05-27 12:00:00');
 
-        $this->assertSame('27 May 2026', (new CarbonChronoStrategy())->format($instant, 'd M Y'));
+        $this->assertSame('27 May 2026', $this->makeStrategy()->format($instant, 'd M Y'));
     }
 
     public function testFormatLocalizedUsesInjectedLocale(): void
     {
-        $strategy = new CarbonChronoStrategy(null, 'fr');
+        $strategy = $this->makeStrategy('UTC', 'fr');
         $instant = new DateTimeImmutable('2026-05-27');
 
-        $result = $strategy->formatLocalized($instant, 'F');
-
-        // French month name for May is "mai".
-        $this->assertSame('mai', $result);
+        $this->assertSame('mai', $strategy->formatLocalized($instant, 'F'));
     }
 
     public function testRelativeForPastUsesAgoIdiom(): void
     {
         CarbonImmutable::setTestNow('2026-05-27 12:00:00');
-        $strategy = new CarbonChronoStrategy();
 
-        $result = $strategy->relative(new DateTimeImmutable('2026-05-27 11:00:00'));
+        $result = $this->makeStrategy()->relative(new DateTimeImmutable('2026-05-27 11:00:00'));
 
         $this->assertStringContainsString('ago', $result);
     }
@@ -385,9 +398,8 @@ final class CarbonChronoStrategyTest extends TestCase
     public function testRelativeForFutureUsesFromNowIdiom(): void
     {
         CarbonImmutable::setTestNow('2026-05-27 12:00:00');
-        $strategy = new CarbonChronoStrategy();
 
-        $result = $strategy->relative(new DateTimeImmutable('2026-05-27 13:00:00'));
+        $result = $this->makeStrategy()->relative(new DateTimeImmutable('2026-05-27 13:00:00'));
 
         $this->assertStringContainsString('from now', $result);
     }
@@ -395,11 +407,10 @@ final class CarbonChronoStrategyTest extends TestCase
     public function testRelativeHonorsInjectedLocale(): void
     {
         CarbonImmutable::setTestNow('2026-05-27 12:00:00');
-        $strategy = new CarbonChronoStrategy(null, 'fr');
+        $strategy = $this->makeStrategy('UTC', 'fr');
 
         $result = $strategy->relative(new DateTimeImmutable('2026-05-27 11:00:00'));
 
-        // French phrase for "ago" is "il y a".
         $this->assertStringContainsString('il y a', $result);
     }
 }

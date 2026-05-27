@@ -5,7 +5,6 @@ namespace PHPNomad\Carbon\Integration\Strategies;
 use Carbon\CarbonImmutable;
 use DateInterval;
 use DateTimeImmutable;
-use DateTimeZone;
 use InvalidArgumentException;
 use PHPNomad\Chrono\Interfaces\CanAddInterval;
 use PHPNomad\Chrono\Interfaces\CanApplyModifier;
@@ -35,22 +34,20 @@ use PHPNomad\Chrono\Interfaces\CanParseDate;
 use PHPNomad\Chrono\Interfaces\CanParseDateWithFormat;
 use PHPNomad\Chrono\Interfaces\CanSubtractInterval;
 use PHPNomad\Chrono\Interfaces\ClockStrategy;
+use PHPNomad\Chrono\Interfaces\HasLocale;
 use PHPNomad\Chrono\Interfaces\HasTimezone;
 
 /**
- * Single Carbon-backed concrete that implements every non-model
- * interface in phpnomad/chrono.
+ * Single Carbon-backed concrete that implements every chrono interface
+ * Carbon can natively fulfill.
  *
- * Carbon's CarbonImmutable extends DateTimeImmutable so all
- * chrono signatures (DateTimeImmutable in and out) line up natively.
- * Locale and timezone are optional constructor parameters — locale
- * is honored by formatLocalized() and relative(); timezone is the
- * default used by now() and reported by getTimezone() when no
- * explicit timezone is set on the platform.
+ * Does NOT implement HasTimezone or HasLocale — Carbon does not own
+ * the platform's timezone or locale. Both are injected via constructor
+ * from whichever integration provides them (e.g. WordPress integration)
+ * and consumed by now(), formatLocalized(), and relative().
  */
 class CarbonChronoStrategy implements
     ClockStrategy,
-    HasTimezone,
     CanCheckIfPast,
     CanCheckIfFuture,
     CanCheckIfWeekend,
@@ -80,19 +77,14 @@ class CarbonChronoStrategy implements
     CanFormatRelativeTime
 {
     public function __construct(
-        protected ?DateTimeZone $timezone = null,
-        protected string $locale = 'en'
+        protected HasTimezone $timezone,
+        protected HasLocale $locale
     ) {
     }
 
     public function now(): DateTimeImmutable
     {
-        return CarbonImmutable::now($this->timezone);
-    }
-
-    public function getTimezone(): DateTimeZone
-    {
-        return $this->timezone ?? new DateTimeZone(date_default_timezone_get());
+        return CarbonImmutable::now($this->timezone->getTimezone());
     }
 
     public function isPast(DateTimeImmutable $instant): bool
@@ -236,11 +228,15 @@ class CarbonChronoStrategy implements
 
     public function formatLocalized(DateTimeImmutable $instant, string $format): string
     {
-        return CarbonImmutable::instance($instant)->locale($this->locale)->translatedFormat($format);
+        return CarbonImmutable::instance($instant)
+            ->locale($this->locale->getLocale())
+            ->translatedFormat($format);
     }
 
     public function relative(DateTimeImmutable $instant): string
     {
-        return CarbonImmutable::instance($instant)->locale($this->locale)->diffForHumans();
+        return CarbonImmutable::instance($instant)
+            ->locale($this->locale->getLocale())
+            ->diffForHumans();
     }
 }

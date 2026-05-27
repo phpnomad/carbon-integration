@@ -31,7 +31,6 @@ use PHPNomad\Chrono\Interfaces\CanParseDate;
 use PHPNomad\Chrono\Interfaces\CanParseDateWithFormat;
 use PHPNomad\Chrono\Interfaces\CanSubtractInterval;
 use PHPNomad\Chrono\Interfaces\ClockStrategy;
-use PHPNomad\Chrono\Interfaces\HasTimezone;
 use PHPNomad\Loader\Interfaces\HasClassDefinitions;
 
 class Initializer implements HasClassDefinitions
@@ -41,7 +40,6 @@ class Initializer implements HasClassDefinitions
         return [
             CarbonChronoStrategy::class => [
                 ClockStrategy::class,
-                HasTimezone::class,
                 CanCheckIfPast::class,
                 CanCheckIfFuture::class,
                 CanCheckIfWeekend::class,
